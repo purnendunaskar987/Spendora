@@ -368,6 +368,25 @@
       overflow-x: auto;
       padding-bottom: 4px;
     }
+    .event-create-form {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) auto auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+      padding: 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background: var(--bg-muted);
+    }
+    .event-create-form.hidden { display: none; }
+    .event-create-form input {
+      width: 100%;
+      min-width: 0;
+    }
+    @media (max-width: 620px) {
+      .event-create-form { grid-template-columns: 1fr; }
+    }
     .event-tab-wrap {
       display: inline-flex;
       align-items: stretch;
@@ -378,6 +397,50 @@
       border-radius: 12px;
       overflow: hidden;
       background: var(--bg-muted);
+    }
+    .event-card {
+      flex-shrink: 0;
+      min-width: 210px;
+      max-width: 290px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-muted);
+    }
+    .event-card.active {
+      border-color: var(--accent-primary);
+    }
+    .event-card summary {
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      list-style-position: inside;
+    }
+    .event-card summary::-webkit-details-marker { margin-right: 6px; }
+    .event-card.active summary {
+      background: var(--accent-primary);
+      color: #ffffff;
+    }
+    .event-card-details {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 0.78rem;
+    }
+    .event-card:not([open]) > .event-card-details { display: none; }
+    .event-card-details p { margin: 0; }
+    .event-card-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .event-card-actions .btn {
+      padding: 7px 10px;
+      font-size: 0.76rem;
     }
     .event-tab {
       border: none;
@@ -838,6 +901,11 @@
           </div>
           <button id="addEventButton" type="button" class="btn btn-secondary">+ New Event</button>
         </div>
+        <form id="eventCreateForm" class="event-create-form hidden">
+          <input id="eventNameInput" type="text" maxlength="80" required placeholder="Enter event name" aria-label="Event name" />
+          <button type="submit" class="btn btn-primary">Save Event</button>
+          <button id="cancelEventButton" type="button" class="btn btn-secondary">Cancel</button>
+        </form>
         <div id="eventTabs" class="event-tabs" aria-label="Expense event tabs"></div>
       </div>
 
@@ -1218,7 +1286,7 @@
     async function loadEventsFromCloud() {
       const { data, error } = await supabaseClient
         .from('shared_events')
-        .select('id,event_name,created_by')
+        .select('id,event_name,created_by,creator_name,created_at')
         .order('created_at', { ascending: true });
 
       if (error) {
@@ -1464,25 +1532,57 @@
       container.appendChild(casualWrap);
 
       cachedEvents.forEach(event => {
-        const wrap = document.createElement('div');
-        wrap.className = 'event-tab-wrap';
-        const tab = document.createElement('button');
-        tab.type = 'button';
-        tab.className = `event-tab${activeEventId === event.id ? ' active' : ''}`;
-        tab.textContent = event.event_name;
-        tab.addEventListener('click', () => selectEventTab(event.id));
-        wrap.appendChild(tab);
+        const eventCard = document.createElement('details');
+        eventCard.className = `event-card${activeEventId === event.id ? ' active' : ''}`;
+        eventCard.open = false;
+
+        const summary = document.createElement('summary');
+        summary.textContent = event.event_name;
+        eventCard.appendChild(summary);
+
+        const eventExpenses = cachedExpenses.filter(item => item.event_id === event.id);
+        const eventTotal = eventExpenses.reduce((total, item) => total + Number(item.amount || 0), 0);
+        const details = document.createElement('div');
+        details.className = 'event-card-details';
+
+        const expenseSummary = document.createElement('p');
+        expenseSummary.textContent = `${eventExpenses.length} expense${eventExpenses.length === 1 ? '' : 's'} · ${formatCurrency(eventTotal)}`;
+        details.appendChild(expenseSummary);
+
+        if (event.creator_name) {
+          const creator = document.createElement('p');
+          creator.textContent = `Created by ${event.creator_name}`;
+          details.appendChild(creator);
+        }
+
+        if (event.created_at) {
+          const created = document.createElement('p');
+          created.textContent = `Created ${new Date(event.created_at).toLocaleDateString()}`;
+          details.appendChild(created);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'event-card-actions';
+        const openButton = document.createElement('button');
+        openButton.type = 'button';
+        openButton.className = 'btn btn-primary';
+        openButton.textContent = 'Open Event';
+        openButton.addEventListener('click', () => selectEventTab(event.id));
+        actions.appendChild(openButton);
 
         if (event.created_by === currentUser.id) {
           const renameButton = document.createElement('button');
           renameButton.type = 'button';
-          renameButton.className = 'event-tab-rename';
+          renameButton.className = 'btn btn-secondary';
           renameButton.textContent = 'Rename';
           renameButton.setAttribute('aria-label', `Rename ${event.event_name}`);
           renameButton.addEventListener('click', () => renameEvent(event));
-          wrap.appendChild(renameButton);
+          actions.appendChild(renameButton);
         }
-        container.appendChild(wrap);
+
+        details.appendChild(actions);
+        eventCard.appendChild(details);
+        container.appendChild(eventCard);
       });
     }
 
@@ -1492,9 +1592,21 @@
       renderExpenses();
     }
 
-    async function createEvent() {
-      const eventName = prompt('Enter a name for the new event tab:');
-      const cleanName = eventName?.trim();
+    function showEventCreateForm() {
+      const form = document.getElementById('eventCreateForm');
+      form.classList.remove('hidden');
+      document.getElementById('eventNameInput').focus();
+    }
+
+    function hideEventCreateForm() {
+      const form = document.getElementById('eventCreateForm');
+      form.reset();
+      form.classList.add('hidden');
+    }
+
+    async function createEvent(event) {
+      event.preventDefault();
+      const cleanName = document.getElementById('eventNameInput').value.trim();
       if (!cleanName) return;
       if (cleanName.length > 80) {
         alert('Event names must be 80 characters or fewer.');
@@ -1512,7 +1624,7 @@
           created_by: currentUser.id,
           creator_name: displayFriendlyName(currentUser.email)
         }])
-        .select('id,event_name,created_by')
+        .select('id,event_name,created_by,creator_name,created_at')
         .single();
 
       if (error) {
@@ -1522,6 +1634,7 @@
 
       cachedEvents.push(data);
       activeEventId = data.id;
+      hideEventCreateForm();
       renderEventTabs();
       renderExpenses();
     }
@@ -1544,7 +1657,7 @@
         .update({ event_name: cleanName })
         .eq('id', event.id)
         .eq('created_by', currentUser.id)
-        .select('id,event_name,created_by')
+        .select('id,event_name,created_by,creator_name,created_at')
         .single();
 
       if (error) {
@@ -1781,7 +1894,9 @@
     }
 
     document.getElementById('chatForm')?.addEventListener('submit', handleExpenseChatSubmit);
-    document.getElementById('addEventButton')?.addEventListener('click', createEvent);
+    document.getElementById('addEventButton')?.addEventListener('click', showEventCreateForm);
+    document.getElementById('eventCreateForm')?.addEventListener('submit', createEvent);
+    document.getElementById('cancelEventButton')?.addEventListener('click', hideEventCreateForm);
 
     function exportToCSV() {
       if (cachedExpenses.length === 0) { alert('No expenses to export!'); return; }

@@ -92,4 +92,5 @@ begin
 end;
 $$;
 
+-- Refresh PostgREST's schema cache so the table is available to Supabase JS.
 notify pgrst, 'reload schema';
