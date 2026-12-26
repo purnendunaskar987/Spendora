@@ -347,6 +347,75 @@
     .table-header { padding: 20px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
     .table-scroll { overflow-x: auto; }
 
+    .event-tabs-card {
+      margin-top: 20px;
+      padding: 18px 20px;
+    }
+    .event-tabs-heading {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .event-tabs-heading .btn {
+      position: relative;
+      z-index: 70;
+    }
+    .event-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .event-tab-wrap {
+      display: inline-flex;
+      align-items: stretch;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 70;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      background: var(--bg-muted);
+    }
+    .event-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-main);
+      padding: 9px 12px;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .event-tab.active {
+      background: var(--accent-primary);
+      color: #ffffff;
+    }
+    .event-tab-rename {
+      border: none;
+      border-left: 1px solid var(--border-color);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .event-tab-rename:hover { color: var(--accent-primary); }
+    .event-move-select {
+      min-width: 130px;
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 9px;
+      padding: 7px 9px;
+      font: inherit;
+      font-size: 0.78rem;
+    }
+
     table { width: 100%; border-collapse: collapse; text-align: left; }
     th {
       background: var(--bg-muted);
@@ -750,6 +819,7 @@
           <label>Total Items</label>
           <div id="statEntriesCount" class="stat-value">0</div>
         </div>
+
         <div class="stat-card">
           <label>Today's Date</label>
           <div id="statTodayDate" class="stat-value" style="color: var(--accent-primary);">--</div>
@@ -758,6 +828,17 @@
           <label style="color: #e0e7ff;">Grand Total Expensed</label>
           <div id="totalAmountDisplay" class="stat-value">₹ 0.00</div>
         </div>
+      </div>
+
+      <div class="card event-tabs-card">
+        <div class="event-tabs-heading">
+          <div>
+            <h2 style="font-size: 1.05rem; font-weight: 800;">Event Tabs</h2>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin-top: 2px;">Move casual expenses into a named event.</p>
+          </div>
+          <button id="addEventButton" type="button" class="btn btn-secondary">+ New Event</button>
+        </div>
+        <div id="eventTabs" class="event-tabs" aria-label="Expense event tabs"></div>
       </div>
 
       <div id="expantWidget" class="card chat-card hidden">
@@ -818,7 +899,7 @@
 
       <div class="card table-card">
         <div class="table-header">
-          <h2 style="font-size: 1.05rem; font-weight: 800;">📅 Stored Expenses (Day by Day)</h2>
+          <h2 id="expenseTableTitle" style="font-size: 1.05rem; font-weight: 800;">📅 Casual Expenses (Day by Day)</h2>
           <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Auto-numbered</span>
         </div>
         <div class="table-scroll">
@@ -879,6 +960,8 @@
     let supabaseClient = null;
     let currentUser = null;
     let cachedExpenses = [];
+    let cachedEvents = [];
+    let activeEventId = 'casual';
     let isPasswordRecovery = false;
     let editingExpenseId = null;
     let editingExpenseIdField = 'id';
@@ -1097,12 +1180,15 @@
       startTodayDateRefresh();
       showExpantWelcome();
       loadExpensesFromCloud();
+      loadEventsFromCloud();
     }
 
     async function logout() {
       if (supabaseClient) await supabaseClient.auth.signOut();
       currentUser = null;
       cachedExpenses = [];
+      cachedEvents = [];
+      activeEventId = 'casual';
       document.getElementById('usernameInput').value = '';
       document.getElementById('passwordInput').value = '';
       document.getElementById('appSection').classList.add('hidden');
@@ -1129,6 +1215,25 @@
       renderExpenses();
     }
 
+    async function loadEventsFromCloud() {
+      const { data, error } = await supabaseClient
+        .from('shared_events')
+        .select('id,event_name,created_by')
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        alert('Could not load event tabs: ' + error.message);
+        return;
+      }
+
+      cachedEvents = data || [];
+      if (activeEventId !== 'casual' && !cachedEvents.some(event => event.id === activeEventId)) {
+        activeEventId = 'casual';
+      }
+      renderEventTabs();
+      renderExpenses();
+    }
+
     async function addExpense(e) {
       e.preventDefault();
       const nameInput = document.getElementById('expenseName');
@@ -1146,7 +1251,8 @@
         user_id: currentUser.id,
         expense_name: nameInput.value.trim(),
         amount: parseFloat(amountInput.value),
-        expense_date: getTodayDate()
+        expense_date: getTodayDate(),
+        event_id: activeEventId === 'casual' ? null : activeEventId
       }]);
 
       saveBtn.disabled = false;
@@ -1251,22 +1357,32 @@
       const tbody = document.getElementById('expenseTableBody');
       tbody.innerHTML = '';
 
-      document.getElementById('nextSerialPreview').value = '#' + (cachedExpenses.length + 1);
-      document.getElementById('statEntriesCount').textContent = cachedExpenses.length;
+      const visibleExpenses = activeEventId === 'casual'
+        ? cachedExpenses.filter(item => !item.event_id)
+        : cachedExpenses.filter(item => item.event_id === activeEventId);
+      const activeEvent = cachedEvents.find(event => event.id === activeEventId);
+      const tableTitle = activeEventId === 'casual'
+        ? '📅 Casual Expenses (Day by Day)'
+        : `📅 ${activeEvent?.event_name || 'Event'} Expenses (Day by Day)`;
 
-      let grandTotal = 0;
-      if (cachedExpenses.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 42px; color: var(--text-muted);">No expenses recorded yet.</td></tr>`;
-        document.getElementById('totalAmountDisplay').textContent = '₹ 0.00';
+      document.getElementById('expenseTableTitle').textContent = tableTitle;
+      document.getElementById('nextSerialPreview').value = '#' + (visibleExpenses.length + 1);
+      document.getElementById('statEntriesCount').textContent = cachedExpenses.length;
+      const grandTotal = cachedExpenses.reduce((total, item) => total + Number(item.amount || 0), 0);
+      document.getElementById('totalAmountDisplay').textContent = '₹ ' + grandTotal.toFixed(2);
+
+      if (visibleExpenses.length === 0) {
+        const emptyText = activeEventId === 'casual'
+          ? 'No casual expenses recorded yet.'
+          : 'No expenses recorded in this event yet.';
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding: 42px; color: var(--text-muted);">${emptyText}</td></tr>`;
         return;
       }
 
       let lastDate = null;
-      cachedExpenses.forEach((item, index) => {
+      visibleExpenses.forEach((item, index) => {
         const serialNo = index + 1;
         const amountNum = parseFloat(item.amount);
-        grandTotal += amountNum;
-
         if (item.expense_date !== lastDate) {
           lastDate = item.expense_date;
           const dayHeader = document.createElement('tr');
@@ -1297,15 +1413,164 @@
           if (idField) deleteExpense(item[idField], idField);
         });
         actionCell.append(editButton, deleteButton);
+        if (activeEventId === 'casual' && cachedEvents.length > 0) {
+          const eventSelect = document.createElement('select');
+          eventSelect.className = 'event-move-select';
+          eventSelect.setAttribute('aria-label', `Move ${item.expense_name} to an event`);
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = 'Move to event...';
+          eventSelect.appendChild(placeholder);
+          cachedEvents.forEach(event => {
+            const option = document.createElement('option');
+            option.value = event.id;
+            option.textContent = event.event_name;
+            eventSelect.appendChild(option);
+          });
+          const moveButton = document.createElement('button');
+          moveButton.className = 'delete-btn';
+          moveButton.textContent = 'Move';
+          moveButton.addEventListener('click', () => {
+            if (!eventSelect.value) {
+              alert('Choose an event first.');
+              return;
+            }
+            if (idField) moveExpenseToEvent(item[idField], idField, eventSelect.value);
+          });
+          actionCell.append(eventSelect, moveButton);
+        }
         row.appendChild(actionCell);
         tbody.appendChild(row);
       });
 
-      document.getElementById('totalAmountDisplay').textContent = '₹ ' + grandTotal.toFixed(2);
     }
 
     function formatCurrency(value) {
       return '₹ ' + Number(value || 0).toFixed(2);
+    }
+
+    function renderEventTabs() {
+      const container = document.getElementById('eventTabs');
+      container.innerHTML = '';
+
+      const casualWrap = document.createElement('div');
+      casualWrap.className = 'event-tab-wrap';
+      const casualTab = document.createElement('button');
+      casualTab.type = 'button';
+      casualTab.className = `event-tab${activeEventId === 'casual' ? ' active' : ''}`;
+      casualTab.textContent = 'Casual Expenses';
+      casualTab.addEventListener('click', () => selectEventTab('casual'));
+      casualWrap.appendChild(casualTab);
+      container.appendChild(casualWrap);
+
+      cachedEvents.forEach(event => {
+        const wrap = document.createElement('div');
+        wrap.className = 'event-tab-wrap';
+        const tab = document.createElement('button');
+        tab.type = 'button';
+        tab.className = `event-tab${activeEventId === event.id ? ' active' : ''}`;
+        tab.textContent = event.event_name;
+        tab.addEventListener('click', () => selectEventTab(event.id));
+        wrap.appendChild(tab);
+
+        if (event.created_by === currentUser.id) {
+          const renameButton = document.createElement('button');
+          renameButton.type = 'button';
+          renameButton.className = 'event-tab-rename';
+          renameButton.textContent = 'Rename';
+          renameButton.setAttribute('aria-label', `Rename ${event.event_name}`);
+          renameButton.addEventListener('click', () => renameEvent(event));
+          wrap.appendChild(renameButton);
+        }
+        container.appendChild(wrap);
+      });
+    }
+
+    function selectEventTab(eventId) {
+      activeEventId = eventId;
+      renderEventTabs();
+      renderExpenses();
+    }
+
+    async function createEvent() {
+      const eventName = prompt('Enter a name for the new event tab:');
+      const cleanName = eventName?.trim();
+      if (!cleanName) return;
+      if (cleanName.length > 80) {
+        alert('Event names must be 80 characters or fewer.');
+        return;
+      }
+      if (cachedEvents.some(event => event.event_name.toLowerCase() === cleanName.toLowerCase())) {
+        alert('An event tab with this name already exists.');
+        return;
+      }
+
+      const { data, error } = await supabaseClient
+        .from('shared_events')
+        .insert([{
+          event_name: cleanName,
+          created_by: currentUser.id,
+          creator_name: displayFriendlyName(currentUser.email)
+        }])
+        .select('id,event_name,created_by')
+        .single();
+
+      if (error) {
+        alert('Could not create event tab: ' + error.message);
+        return;
+      }
+
+      cachedEvents.push(data);
+      activeEventId = data.id;
+      renderEventTabs();
+      renderExpenses();
+    }
+
+    async function renameEvent(event) {
+      const eventName = prompt('Enter a new name for this event tab:', event.event_name);
+      const cleanName = eventName?.trim();
+      if (!cleanName || cleanName === event.event_name) return;
+      if (cleanName.length > 80) {
+        alert('Event names must be 80 characters or fewer.');
+        return;
+      }
+      if (cachedEvents.some(item => item.id !== event.id && item.event_name.toLowerCase() === cleanName.toLowerCase())) {
+        alert('An event tab with this name already exists.');
+        return;
+      }
+
+      const { data, error } = await supabaseClient
+        .from('shared_events')
+        .update({ event_name: cleanName })
+        .eq('id', event.id)
+        .eq('created_by', currentUser.id)
+        .select('id,event_name,created_by')
+        .single();
+
+      if (error) {
+        alert('Could not rename event tab: ' + error.message);
+        return;
+      }
+
+      const index = cachedEvents.findIndex(item => item.id === data.id);
+      if (index >= 0) cachedEvents[index] = data;
+      renderEventTabs();
+      renderExpenses();
+    }
+
+    async function moveExpenseToEvent(id, idField, eventId) {
+      const { error } = await supabaseClient
+        .from('expenses')
+        .update({ event_id: eventId })
+        .eq(idField, id)
+        .eq('user_id', currentUser.id);
+
+      if (error) {
+        alert('Could not move expense: ' + error.message);
+        return;
+      }
+
+      await loadExpensesFromCloud();
     }
 
     function appendChatMessage(role, message) {
@@ -1487,7 +1752,8 @@
           user_id: currentUser.id,
           expense_name: label,
           amount,
-          expense_date: getTodayDate()
+          expense_date: getTodayDate(),
+          event_id: activeEventId === 'casual' ? null : activeEventId
         };
 
         try {
@@ -1515,6 +1781,7 @@
     }
 
     document.getElementById('chatForm')?.addEventListener('submit', handleExpenseChatSubmit);
+    document.getElementById('addEventButton')?.addEventListener('click', createEvent);
 
     function exportToCSV() {
       if (cachedExpenses.length === 0) { alert('No expenses to export!'); return; }
