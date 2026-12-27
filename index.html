@@ -715,6 +715,33 @@
       cursor: pointer;
     }
     .delete-btn:hover { opacity: 0.85; }
+    .share-btn {
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      border: 1px solid var(--accent-primary);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    }
+    .share-btn:hover {
+      transform: translateY(-1px) scale(1.03);
+      box-shadow: 0 5px 14px var(--focus-ring);
+    }
+    .share-btn:active { transform: scale(0.96); }
+    .share-btn.is-shared {
+      animation: share-success 320ms ease;
+    }
+    .event-tabs-card .btn.is-shared {
+      animation: share-success 320ms ease;
+    }
+    @keyframes share-success {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.12); }
+      100% { transform: scale(1); }
+    }
 
     .chat-card {
       position: fixed;
@@ -1065,7 +1092,7 @@
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button onclick="showAccountSection('profile')" class="btn btn-secondary">Account</button>
+          <button onclick="toggleAccountSection()" class="btn btn-secondary">Account</button>
           <button onclick="exportToCSV()" class="btn btn-emerald">📥 Export Sheet (.CSV)</button>
           <button onclick="logout()" class="btn btn-secondary">Logout</button>
         </div>
@@ -1557,6 +1584,15 @@
       document.getElementById('accountSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    function toggleAccountSection() {
+      const section = document.getElementById('accountSection');
+      if (!section.classList.contains('hidden')) {
+        section.classList.add('hidden');
+        return;
+      }
+      showAccountSection('profile');
+    }
+
     function applyLanguagePreference(language) {
       const supported = ['en', 'hi', 'bn', 'es'];
       const preference = supported.includes(language) ? language : 'en';
@@ -1838,6 +1874,7 @@
       document.getElementById('appSection').classList.remove('hidden');
       document.getElementById('expantWidget').classList.remove('hidden');
       document.getElementById('expantOpenButton').classList.add('hidden');
+      document.getElementById('accountSection').classList.add('hidden');
       document.getElementById('currentUserDisplay').textContent = displayFriendlyName(currentUser.email);
       startTodayDateRefresh();
       showExpantWelcome();
@@ -2021,6 +2058,66 @@
       await loadExpensesFromCloud();
     }
 
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      textarea.remove();
+      if (!copied) throw new Error('Clipboard access is unavailable.');
+    }
+
+    async function shareExpenseContent(title, text, button) {
+      const originalText = button.textContent;
+      try {
+        if (navigator.share) {
+          await navigator.share({ title, text });
+        } else {
+          await copyTextToClipboard(text);
+        }
+        button.textContent = navigator.share ? 'Shared!' : 'Copied!';
+        button.classList.add('is-shared');
+        window.setTimeout(() => {
+          button.textContent = originalText;
+          button.classList.remove('is-shared');
+        }, 1400);
+      } catch (error) {
+        if (error?.name === 'AbortError') return;
+        alert('Could not share: ' + error.message);
+      }
+    }
+
+    function shareExpense(item, button) {
+      const title = `Expense: ${item.expense_name}`;
+      const text = [
+        title,
+        `Amount: ${formatCurrency(item.amount)}`,
+        `Date: ${item.expense_date}`
+      ].join('\n');
+      shareExpenseContent(title, text, button);
+    }
+
+    function shareEvent(event, eventExpenses, button) {
+      const eventTotal = eventExpenses.reduce((total, item) => total + Number(item.amount || 0), 0);
+      const lines = [
+        `Event: ${event.event_name}`,
+        `Expenses: ${eventExpenses.length}`,
+        `Total: ${formatCurrency(eventTotal)}`
+      ];
+      eventExpenses.forEach(item => {
+        lines.push(`- ${item.expense_name}: ${formatCurrency(item.amount)} (${item.expense_date})`);
+      });
+      shareExpenseContent(`Event expenses: ${event.event_name}`, lines.join('\n'), button);
+    }
+
     function renderExpenses() {
       const tbody = document.getElementById('expenseTableBody');
       tbody.innerHTML = '';
@@ -2080,7 +2177,13 @@
         deleteButton.addEventListener('click', () => {
           if (idField) deleteExpense(item[idField], idField);
         });
-        actionCell.append(editButton, deleteButton);
+        const shareButton = document.createElement('button');
+        shareButton.type = 'button';
+        shareButton.className = 'share-btn';
+        shareButton.textContent = 'Share';
+        shareButton.setAttribute('aria-label', `Share ${item.expense_name}`);
+        shareButton.addEventListener('click', () => shareExpense(item, shareButton));
+        actionCell.append(editButton, deleteButton, shareButton);
         const targetEvents = activeEventId === 'casual'
           ? cachedEvents
           : cachedEvents.filter(event => event.id !== activeEventId);
@@ -2173,6 +2276,14 @@
         openButton.textContent = 'Open Event';
         openButton.addEventListener('click', () => selectEventTab(event.id));
         actions.appendChild(openButton);
+
+        const shareButton = document.createElement('button');
+        shareButton.type = 'button';
+        shareButton.className = 'btn btn-secondary';
+        shareButton.textContent = 'Share Event';
+        shareButton.setAttribute('aria-label', `Share ${event.event_name} expenses`);
+        shareButton.addEventListener('click', () => shareEvent(event, eventExpenses, shareButton));
+        actions.appendChild(shareButton);
 
         if (event.created_by === currentUser.id) {
           const renameButton = document.createElement('button');
