@@ -1071,7 +1071,7 @@
         </div>
       </div>
 
-      <section id="accountSection" class="card account-card">
+      <section id="accountSection" class="card account-card hidden">
         <div style="margin-bottom: 18px;">
           <span class="badge">Account Profile</span>
           <h2 style="font-size: 1.15rem; font-weight: 800; margin-top: 6px;">Your profile details</h2>
@@ -1540,6 +1540,7 @@
     }
 
     function showAccountSection(tab = 'profile') {
+      document.getElementById('accountSection').classList.remove('hidden');
       const tabs = document.querySelectorAll('[data-account-tab]');
       const panels = {
         profile: document.getElementById('accountProfilePanel'),
