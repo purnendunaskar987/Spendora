@@ -672,7 +672,13 @@
       font-size: 0.78rem;
     }
 
-    table { width: 100%; border-collapse: collapse; text-align: left; }
+    table {
+      width: 100%;
+      min-width: 1055px;
+      border-collapse: collapse;
+      text-align: left;
+      table-layout: fixed;
+    }
     th {
       background: var(--bg-muted);
       color: var(--text-muted);
@@ -680,10 +686,33 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 14px 20px;
+      padding: 12px 16px;
       border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
     }
-    td { padding: 14px 20px; border-bottom: 1px solid var(--border-color); font-size: 0.92rem; }
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.92rem;
+      vertical-align: middle;
+    }
+    td.expense-name-cell {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    td.expense-date-cell {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    td.expense-action-cell {
+      white-space: nowrap;
+      text-align: right;
+    }
+    tbody tr:not(.day-row) td:first-child {
+      color: var(--text-muted);
+      font-weight: 800;
+    }
     tbody tr:not(.day-row):hover td { background: var(--bg-input); }
 
     .day-row td {
@@ -1341,11 +1370,11 @@
           <table>
             <thead>
               <tr>
-                <th style="width: 110px;">Serial No.</th>
-                <th>Where Expensed</th>
-                <th>Money Expensed</th>
-                <th>Date</th>
-                <th style="text-align: right;">Action</th>
+                <th style="width: 90px;">Serial No.</th>
+                <th style="width: 260px;">Where Expensed</th>
+                <th style="width: 150px;">Money Expensed</th>
+                <th style="width: 125px;">Date</th>
+                <th style="width: 430px; text-align: right;">Action</th>
               </tr>
             </thead>
             <tbody id="expenseTableBody"></tbody>
@@ -1452,11 +1481,22 @@
       return `${year}-${month}-${day}`;
     }
 
+    function formatDisplayDate(value) {
+      if (!value) return '';
+      const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+      return match ? `${match[3]}.${match[2]}.${match[1]}` : String(value);
+    }
+
+    function parseDisplayDate(value) {
+      const match = String(value).match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+      return match ? `${match[3]}-${match[2]}-${match[1]}` : String(value);
+    }
+
     function refreshTodayDate() {
       const today = getTodayDate();
       document.getElementById('statTodayDate').textContent = today;
       if (!editingExpenseId) {
-        document.getElementById('expenseDate').value = today;
+        document.getElementById('expenseDate').value = formatDisplayDate(today);
       }
     }
 
@@ -2024,7 +2064,7 @@
 
       nameInput.value = '';
       amountInput.value = '';
-      dateInput.value = getTodayDate();
+      dateInput.value = formatDisplayDate(getTodayDate());
       saveBtn.textContent = '+ Save';
       cancelEditBtn.classList.add('hidden');
       cancelEditBtn.disabled = false;
@@ -2051,7 +2091,7 @@
 
       nameInput.value = item.expense_name || '';
       amountInput.value = parseFloat(item.amount || 0).toFixed(2);
-      dateInput.value = item.expense_date || getTodayDate();
+      dateInput.value = formatDisplayDate(item.expense_date || getTodayDate());
       saveBtn.textContent = 'Update';
       cancelEditBtn.classList.remove('hidden');
       nameInput.focus();
@@ -2075,7 +2115,7 @@
         .update({
           expense_name: nameInput.value.trim(),
           amount: parseFloat(amountInput.value),
-          expense_date: document.getElementById('expenseDate').value || getTodayDate()
+          expense_date: parseDisplayDate(document.getElementById('expenseDate').value) || getTodayDate()
         })
         .eq(editingExpenseIdField, id);
 
@@ -2213,7 +2253,7 @@
       const text = [
         title,
         `Amount: ${formatCurrency(item.amount)}`,
-        `Date: ${item.expense_date}`
+        `Date: ${formatDisplayDate(item.expense_date)}`
       ].join('\n');
       shareExpenseContent(title, text, button);
     }
@@ -2226,7 +2266,7 @@
         `Total: ${formatCurrency(eventTotal)}`
       ];
       eventExpenses.forEach(item => {
-        lines.push(`- ${item.expense_name}: ${formatCurrency(item.amount)} (${item.expense_date})`);
+        lines.push(`- ${item.expense_name}: ${formatCurrency(item.amount)} (${formatDisplayDate(item.expense_date)})`);
       });
       shareExpenseContent(`Event expenses: ${event.event_name}`, lines.join('\n'), button);
     }
@@ -2257,27 +2297,21 @@
         return;
       }
 
-      let lastDate = null;
       visibleExpenses.forEach((item, index) => {
         const serialNo = index + 1;
         const amountNum = parseFloat(item.amount);
-        if (item.expense_date !== lastDate) {
-          lastDate = item.expense_date;
-          const dayHeader = document.createElement('tr');
-          dayHeader.className = 'day-row';
-          dayHeader.innerHTML = `<td colspan="5">📅 Date: ${item.expense_date}</td>`;
-          tbody.appendChild(dayHeader);
-        }
 
         const row = document.createElement('tr');
         row.innerHTML = `
           <td style="font-weight: 800; color: var(--text-muted);">#${serialNo}</td>
-          <td style="font-weight: 700;">${escapeHTML(item.expense_name)}</td>
+          <td class="expense-name-cell" style="font-weight: 700;">${escapeHTML(item.expense_name)}</td>
           <td><span class="amount-pill">₹ ${amountNum.toFixed(2)}</span></td>
-          <td style="color: var(--text-muted); font-size: 0.85rem;">${item.expense_date}</td>
+          <td class="expense-date-cell" style="color: var(--text-muted); font-size: 0.85rem;">${formatDisplayDate(item.expense_date)}</td>
         `;
         const actionCell = document.createElement('td');
-        actionCell.style.cssText = 'text-align: right; display: flex; justify-content: flex-end; gap: 8px;';
+        actionCell.className = 'expense-action-cell';
+        const actionWrapper = document.createElement('div');
+        actionWrapper.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px;';
         const editButton = document.createElement('button');
         editButton.className = 'delete-btn';
         editButton.textContent = 'Edit';
@@ -2297,7 +2331,7 @@
         setShareButtonLabel(shareButton, 'Share');
         shareButton.setAttribute('aria-label', `Share ${item.expense_name}`);
         shareButton.addEventListener('click', () => shareExpense(item, shareButton));
-        actionCell.append(editButton, deleteButton, shareButton);
+        actionWrapper.append(editButton, deleteButton, shareButton);
         const targetEvents = activeEventId === 'casual'
           ? cachedEvents
           : cachedEvents.filter(event => event.id !== activeEventId);
@@ -2326,8 +2360,9 @@
             }
             if (idField) moveExpenseToEvent(item[idField], idField, eventSelect.value);
           });
-          actionCell.append(eventSelect, moveButton);
+          actionWrapper.append(eventSelect, moveButton);
         }
+        actionCell.appendChild(actionWrapper);
         row.appendChild(actionCell);
         tbody.appendChild(row);
       });
@@ -2378,7 +2413,7 @@
 
         if (event.created_at) {
           const created = document.createElement('p');
-          created.textContent = `Created ${new Date(event.created_at).toLocaleDateString()}`;
+          created.textContent = `Created ${formatDisplayDate(event.created_at)}`;
           details.appendChild(created);
         }
 
@@ -2702,13 +2737,13 @@
       if (text.includes('highest') || text.includes('largest') || text.includes('max')) {
         if (!expenses.length) return 'There are no expenses saved yet to compare.';
         const highest = expenses.reduce((winner, item) => Number(item.amount || 0) > Number(winner.amount || 0) ? item : winner, expenses[0]);
-        return `Your largest expense is ${escapeHTML(highest.expense_name)} at ${formatCurrency(highest.amount)} on ${highest.expense_date}.`;
+        return `Your largest expense is ${escapeHTML(highest.expense_name)} at ${formatCurrency(highest.amount)} on ${formatDisplayDate(highest.expense_date)}.`;
       }
 
       if (text.includes('recent') || text.includes('latest') || text.includes('last expense')) {
         if (!expenses.length) return 'There are no expenses saved yet.';
         const latest = [...expenses].sort((a, b) => new Date(b.expense_date) - new Date(a.expense_date))[0];
-        return `Your latest expense was ${escapeHTML(latest.expense_name)} for ${formatCurrency(latest.amount)} on ${latest.expense_date}.`;
+        return `Your latest expense was ${escapeHTML(latest.expense_name)} for ${formatCurrency(latest.amount)} on ${formatDisplayDate(latest.expense_date)}.`;
       }
 
       if (text.includes('count') || text.includes('how many')) {
@@ -2821,7 +2856,7 @@
         const amountNum = parseFloat(item.amount);
         total += amountNum;
         const cleanName = '"' + item.expense_name.replace(/"/g, '""') + '"';
-        csvContent += `${serialNo},${cleanName},${amountNum.toFixed(2)},${item.expense_date}\n`;
+        csvContent += `${serialNo},${cleanName},${amountNum.toFixed(2)},${formatDisplayDate(item.expense_date)}\n`;
       });
 
       csvContent += `\n,TOTAL EXPENSED,${total.toFixed(2)},\n`;
