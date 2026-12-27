@@ -364,6 +364,7 @@
     }
     .event-tabs {
       display: flex;
+      align-items: flex-start;
       gap: 8px;
       overflow-x: auto;
       padding-bottom: 4px;
@@ -397,6 +398,13 @@
       border-radius: 12px;
       overflow: hidden;
       background: var(--bg-muted);
+      transition: transform 180ms ease, border-color 180ms ease;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .event-tab-wrap:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent-primary);
+      }
     }
     .event-card {
       flex-shrink: 0;
@@ -493,10 +501,20 @@
       font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
     }
     .event-tab.active {
       background: var(--accent-primary);
       color: #ffffff;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .event-tab.active {
+        animation: event-tab-active 220ms ease both;
+      }
+    }
+    @keyframes event-tab-active {
+      from { opacity: 0.75; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
     }
     .event-tab-rename {
       border: none;
@@ -510,6 +528,26 @@
       cursor: pointer;
     }
     .event-tab-rename:hover { color: var(--accent-primary); }
+    .event-delete-button {
+      background: #c44545;
+      color: #ffffff;
+      border-color: #c44545;
+      box-shadow: 0 4px 12px rgba(196, 69, 69, 0.24);
+    }
+    .event-delete-button:hover {
+      background: #a93636;
+      border-color: #a93636;
+      transform: translateY(-1px);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .event-delete-button {
+        animation: event-delete-in 220ms ease both;
+      }
+    }
+    @keyframes event-delete-in {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
     .event-move-select {
       min-width: 130px;
       background: var(--bg-input);
@@ -1578,6 +1616,12 @@
         const eventCard = document.createElement('details');
         eventCard.className = `event-card${activeEventId === event.id ? ' active' : ''}`;
         eventCard.open = editingEventId === event.id;
+        eventCard.addEventListener('toggle', () => {
+          if (!eventCard.open) return;
+          container.querySelectorAll('.event-card[open]').forEach(openCard => {
+            if (openCard !== eventCard) openCard.open = false;
+          });
+        });
 
         const summary = document.createElement('summary');
         summary.textContent = event.event_name;
@@ -1621,7 +1665,7 @@
 
           const deleteButton = document.createElement('button');
           deleteButton.type = 'button';
-          deleteButton.className = 'btn btn-secondary';
+          deleteButton.className = 'btn btn-secondary event-delete-button';
           deleteButton.textContent = 'Delete';
           deleteButton.setAttribute('aria-label', `Delete ${event.event_name}`);
           deleteButton.addEventListener('click', () => deleteEvent(event));
