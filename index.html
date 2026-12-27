@@ -724,6 +724,9 @@
       font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
     }
     .share-btn:hover {
@@ -741,6 +744,46 @@
       0% { transform: scale(1); }
       45% { transform: scale(1.12); }
       100% { transform: scale(1); }
+    }
+    .share-icon {
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+    }
+    .share-menu {
+      position: fixed;
+      z-index: 120;
+      display: grid;
+      gap: 6px;
+      min-width: 190px;
+      padding: 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      background: var(--bg-card);
+      box-shadow: 0 16px 38px -14px rgba(0, 0, 0, 0.42);
+      animation: share-menu-in 180ms ease both;
+    }
+    .share-menu button {
+      border: none;
+      border-radius: 8px;
+      background: var(--bg-muted);
+      color: var(--text-main);
+      padding: 9px 11px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 160ms ease, transform 160ms ease;
+    }
+    .share-menu button:hover {
+      background: var(--emerald-bg);
+      color: var(--emerald-text);
+      transform: translateX(2px);
+    }
+    @keyframes share-menu-in {
+      from { opacity: 0; transform: translateY(6px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .chat-card {
@@ -2075,23 +2118,93 @@
       if (!copied) throw new Error('Clipboard access is unavailable.');
     }
 
-    async function shareExpenseContent(title, text, button) {
-      const originalText = button.textContent;
-      try {
-        if (navigator.share) {
-          await navigator.share({ title, text });
-        } else {
+    function getShareIcon() {
+      return '<svg class="share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/></svg>';
+    }
+
+    function setShareButtonLabel(button, label) {
+      button.innerHTML = `${getShareIcon()}<span>${label}</span>`;
+    }
+
+    function closeShareMenu() {
+      document.querySelector('.share-menu')?.remove();
+    }
+
+    function showShareMenu(title, text, button) {
+      closeShareMenu();
+      const menu = document.createElement('div');
+      menu.className = 'share-menu';
+      menu.setAttribute('role', 'menu');
+
+      const encodedText = encodeURIComponent(text);
+      const encodedTitle = encodeURIComponent(title);
+      const options = [
+        ['WhatsApp', `https://wa.me/?text=${encodedText}`],
+        ['Telegram', `https://t.me/share/url?url=&text=${encodedText}`],
+        ['Email', `mailto:?subject=${encodedTitle}&body=${encodedText}`]
+      ];
+
+      options.forEach(([label, url]) => {
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = label;
+        option.addEventListener('click', () => {
+          closeShareMenu();
+          window.open(url, '_blank', 'noopener,noreferrer');
+        });
+        menu.appendChild(option);
+      });
+
+      const copyOption = document.createElement('button');
+      copyOption.type = 'button';
+      copyOption.textContent = 'Copy text';
+      copyOption.addEventListener('click', async () => {
+        closeShareMenu();
+        try {
           await copyTextToClipboard(text);
+          setShareButtonLabel(button, 'Copied!');
+          window.setTimeout(() => setShareButtonLabel(button, button.dataset.shareLabel), 1400);
+        } catch (error) {
+          alert('Could not copy: ' + error.message);
         }
-        button.textContent = navigator.share ? 'Shared!' : 'Copied!';
-        button.classList.add('is-shared');
-        window.setTimeout(() => {
-          button.textContent = originalText;
-          button.classList.remove('is-shared');
-        }, 1400);
+      });
+      menu.appendChild(copyOption);
+
+      document.body.appendChild(menu);
+      const rect = button.getBoundingClientRect();
+      const menuWidth = menu.offsetWidth;
+      const left = Math.max(10, Math.min(rect.left, window.innerWidth - menuWidth - 10));
+      const top = rect.bottom + 8 + menu.offsetHeight <= window.innerHeight
+        ? rect.bottom + 8
+        : Math.max(10, rect.top - menu.offsetHeight - 8);
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+
+      const closeOnOutsideClick = event => {
+        if (!menu.contains(event.target) && event.target !== button) {
+          closeShareMenu();
+          document.removeEventListener('pointerdown', closeOnOutsideClick);
+        }
+      };
+      document.addEventListener('pointerdown', closeOnOutsideClick);
+    }
+
+    async function shareExpenseContent(title, text, button) {
+      try {
+        if (typeof navigator.share === 'function') {
+          await navigator.share({ title, text });
+          setShareButtonLabel(button, 'Shared!');
+          button.classList.add('is-shared');
+          window.setTimeout(() => {
+            setShareButtonLabel(button, button.dataset.shareLabel);
+            button.classList.remove('is-shared');
+          }, 1400);
+          return;
+        }
+        showShareMenu(title, text, button);
       } catch (error) {
         if (error?.name === 'AbortError') return;
-        alert('Could not share: ' + error.message);
+        showShareMenu(title, text, button);
       }
     }
 
@@ -2180,7 +2293,8 @@
         const shareButton = document.createElement('button');
         shareButton.type = 'button';
         shareButton.className = 'share-btn';
-        shareButton.textContent = 'Share';
+        shareButton.dataset.shareLabel = 'Share';
+        setShareButtonLabel(shareButton, 'Share');
         shareButton.setAttribute('aria-label', `Share ${item.expense_name}`);
         shareButton.addEventListener('click', () => shareExpense(item, shareButton));
         actionCell.append(editButton, deleteButton, shareButton);
@@ -2280,7 +2394,8 @@
         const shareButton = document.createElement('button');
         shareButton.type = 'button';
         shareButton.className = 'btn btn-secondary';
-        shareButton.textContent = 'Share Event';
+        shareButton.dataset.shareLabel = 'Share Event';
+        setShareButtonLabel(shareButton, 'Share Event');
         shareButton.setAttribute('aria-label', `Share ${event.event_name} expenses`);
         shareButton.addEventListener('click', () => shareEvent(event, eventExpenses, shareButton));
         actions.appendChild(shareButton);
