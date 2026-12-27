@@ -406,6 +406,27 @@
       border-radius: 12px;
       overflow: hidden;
       background: var(--bg-muted);
+      transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .event-card {
+        animation: event-card-in 260ms ease both;
+      }
+      .event-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 18px -10px rgba(25, 57, 40, 0.45);
+      }
+      .event-card[open] .event-card-details {
+        animation: event-details-in 180ms ease both;
+      }
+    }
+    @keyframes event-card-in {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes event-details-in {
+      from { opacity: 0; transform: translateY(-5px); }
+      to { opacity: 1; transform: translateY(0); }
     }
     .event-card.active {
       border-color: var(--accent-primary);
@@ -441,6 +462,27 @@
     .event-card-actions .btn {
       padding: 7px 10px;
       font-size: 0.76rem;
+    }
+    .event-inline-edit {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .event-inline-edit input {
+      min-width: 0;
+      width: 100%;
+      padding: 7px 9px;
+      font: inherit;
+      font-size: 0.78rem;
+    }
+    .event-inline-edit .btn {
+      padding: 7px 10px;
+      font-size: 0.76rem;
+    }
+    @media (max-width: 620px) {
+      .event-inline-edit { grid-template-columns: 1fr 1fr; }
+      .event-inline-edit input { grid-column: 1 / -1; }
     }
     .event-tab {
       border: none;
@@ -1030,6 +1072,7 @@
     let cachedExpenses = [];
     let cachedEvents = [];
     let activeEventId = 'casual';
+    let editingEventId = null;
     let isPasswordRecovery = false;
     let editingExpenseId = null;
     let editingExpenseIdField = 'id';
@@ -1534,7 +1577,7 @@
       cachedEvents.forEach(event => {
         const eventCard = document.createElement('details');
         eventCard.className = `event-card${activeEventId === event.id ? ' active' : ''}`;
-        eventCard.open = false;
+        eventCard.open = editingEventId === event.id;
 
         const summary = document.createElement('summary');
         summary.textContent = event.event_name;
@@ -1548,12 +1591,6 @@
         const expenseSummary = document.createElement('p');
         expenseSummary.textContent = `${eventExpenses.length} expense${eventExpenses.length === 1 ? '' : 's'} · ${formatCurrency(eventTotal)}`;
         details.appendChild(expenseSummary);
-
-        if (event.creator_name) {
-          const creator = document.createElement('p');
-          creator.textContent = `Created by ${event.creator_name}`;
-          details.appendChild(creator);
-        }
 
         if (event.created_at) {
           const created = document.createElement('p');
@@ -1576,11 +1613,60 @@
           renameButton.className = 'btn btn-secondary';
           renameButton.textContent = 'Rename';
           renameButton.setAttribute('aria-label', `Rename ${event.event_name}`);
-          renameButton.addEventListener('click', () => renameEvent(event));
+          renameButton.addEventListener('click', () => {
+            editingEventId = event.id;
+            renderEventTabs();
+          });
           actions.appendChild(renameButton);
+
+          const deleteButton = document.createElement('button');
+          deleteButton.type = 'button';
+          deleteButton.className = 'btn btn-secondary';
+          deleteButton.textContent = 'Delete';
+          deleteButton.setAttribute('aria-label', `Delete ${event.event_name}`);
+          deleteButton.addEventListener('click', () => deleteEvent(event));
+          actions.appendChild(deleteButton);
         }
 
         details.appendChild(actions);
+
+        if (editingEventId === event.id) {
+          const editForm = document.createElement('form');
+          editForm.className = 'event-inline-edit';
+
+          const editInput = document.createElement('input');
+          editInput.type = 'text';
+          editInput.maxLength = 80;
+          editInput.required = true;
+          editInput.value = event.event_name;
+          editInput.setAttribute('aria-label', `New name for ${event.event_name}`);
+
+          const saveButton = document.createElement('button');
+          saveButton.type = 'submit';
+          saveButton.className = 'btn btn-primary';
+          saveButton.textContent = 'Save';
+
+          const cancelButton = document.createElement('button');
+          cancelButton.type = 'button';
+          cancelButton.className = 'btn btn-secondary';
+          cancelButton.textContent = 'Cancel';
+          cancelButton.addEventListener('click', () => {
+            editingEventId = null;
+            renderEventTabs();
+          });
+
+          editForm.append(editInput, saveButton, cancelButton);
+          editForm.addEventListener('submit', async submitEvent => {
+            submitEvent.preventDefault();
+            await renameEvent(event, editInput.value);
+          });
+          details.appendChild(editForm);
+          queueMicrotask(() => {
+            editInput.focus();
+            editInput.select();
+          });
+        }
+
         eventCard.appendChild(details);
         container.appendChild(eventCard);
       });
@@ -1639,10 +1725,13 @@
       renderExpenses();
     }
 
-    async function renameEvent(event) {
-      const eventName = prompt('Enter a new name for this event tab:', event.event_name);
-      const cleanName = eventName?.trim();
-      if (!cleanName || cleanName === event.event_name) return;
+    async function renameEvent(event, eventName) {
+      const cleanName = eventName.trim();
+      if (!cleanName || cleanName === event.event_name) {
+        editingEventId = null;
+        renderEventTabs();
+        return;
+      }
       if (cleanName.length > 80) {
         alert('Event names must be 80 characters or fewer.');
         return;
@@ -1665,10 +1754,32 @@
         return;
       }
 
+      editingEventId = null;
       const index = cachedEvents.findIndex(item => item.id === data.id);
       if (index >= 0) cachedEvents[index] = data;
       renderEventTabs();
       renderExpenses();
+    }
+
+    async function deleteEvent(event) {
+      if (!window.confirm(`Delete "${event.event_name}"? Its expenses will move to Casual Expenses.`)) return;
+
+      const { error } = await supabaseClient
+        .from('shared_events')
+        .delete()
+        .eq('id', event.id)
+        .eq('created_by', currentUser.id);
+
+      if (error) {
+        alert('Could not delete event tab: ' + error.message);
+        return;
+      }
+
+      editingEventId = null;
+      cachedEvents = cachedEvents.filter(item => item.id !== event.id);
+      if (activeEventId === event.id) activeEventId = 'casual';
+      await loadExpensesFromCloud();
+      renderEventTabs();
     }
 
     async function moveExpenseToEvent(id, idField, eventId) {

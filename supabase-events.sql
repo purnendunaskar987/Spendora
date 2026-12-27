@@ -7,7 +7,7 @@ create table if not exists public.shared_events (
 );
 
 grant usage on schema public to anon, authenticated;
-grant select, insert, update on table public.shared_events to authenticated;
+grant select, insert, update, delete on table public.shared_events to authenticated;
 
 create table if not exists public.event_budgets (
   id uuid primary key default gen_random_uuid(),
@@ -37,6 +37,11 @@ create policy "Creators can rename shared events"
 on public.shared_events for update to authenticated
 using (auth.uid() = created_by)
 with check (auth.uid() = created_by);
+
+drop policy if exists "Creators can delete shared events" on public.shared_events;
+create policy "Creators can delete shared events"
+on public.shared_events for delete to authenticated
+using (auth.uid() = created_by);
 
 drop policy if exists "Authenticated users can view event budgets" on public.event_budgets;
 create policy "Authenticated users can view event budgets"
