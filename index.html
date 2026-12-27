@@ -449,7 +449,7 @@
 
     .table-card { padding: 0; overflow: hidden; margin-top: 20px; }
     .table-header { padding: 20px 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; }
-    .table-scroll { overflow-x: auto; }
+    .table-scroll { overflow-x: hidden; }
 
     .event-tabs-card {
       margin-top: 20px;
@@ -674,7 +674,7 @@
 
     table {
       width: 100%;
-      min-width: 1055px;
+      min-width: 0;
       border-collapse: collapse;
       text-align: left;
       table-layout: fixed;
@@ -708,6 +708,22 @@
     td.expense-action-cell {
       white-space: nowrap;
       text-align: right;
+      padding: 10px 8px;
+    }
+    .expense-action-cell .delete-btn,
+    .expense-action-cell .share-btn {
+      padding: 5px 7px;
+      font-size: 0.68rem;
+    }
+    .expense-action-cell .share-icon {
+      width: 13px;
+      height: 13px;
+    }
+    .expense-action-cell .event-move-select {
+      width: 105px;
+      min-width: 105px;
+      padding: 5px 7px;
+      font-size: 0.68rem;
     }
     tbody tr:not(.day-row) td:first-child {
       color: var(--text-muted);
@@ -1370,11 +1386,11 @@
           <table>
             <thead>
               <tr>
-                <th style="width: 90px;">Serial No.</th>
-                <th style="width: 260px;">Where Expensed</th>
-                <th style="width: 150px;">Money Expensed</th>
-                <th style="width: 125px;">Date</th>
-                <th style="width: 430px; text-align: right;">Action</th>
+                <th style="width: 70px;">Serial No.</th>
+                <th style="width: 220px;">Where Expensed</th>
+                <th style="width: 120px;">Money Expensed</th>
+                <th style="width: 105px;">Date</th>
+                <th style="width: 360px; text-align: right;">Action</th>
               </tr>
             </thead>
             <tbody id="expenseTableBody"></tbody>
@@ -2311,7 +2327,7 @@
         const actionCell = document.createElement('td');
         actionCell.className = 'expense-action-cell';
         const actionWrapper = document.createElement('div');
-        actionWrapper.style.cssText = 'display: flex; justify-content: flex-end; gap: 8px;';
+        actionWrapper.style.cssText = 'display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 5px; width: 100%;';
         const editButton = document.createElement('button');
         editButton.className = 'delete-btn';
         editButton.textContent = 'Edit';
