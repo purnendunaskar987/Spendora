@@ -362,6 +362,33 @@
       position: relative;
       z-index: 70;
     }
+    .event-tabs-card .btn,
+    .event-tabs-card .event-tab,
+    .event-tabs-card .event-card summary {
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,
+        transform 180ms ease, box-shadow 180ms ease;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .event-tabs-card .btn,
+      .event-tabs-card .event-tab,
+      .event-tabs-card .event-card summary {
+        animation: event-action-in 220ms ease;
+      }
+      .event-tabs-card .btn:hover,
+      .event-tabs-card .event-tab:hover,
+      .event-tabs-card .event-card summary:hover {
+        transform: translateY(-1px) scale(1.02);
+      }
+      .event-tabs-card .btn:active,
+      .event-tabs-card .event-tab:active,
+      .event-tabs-card .event-card summary:active {
+        transform: scale(0.97);
+      }
+    }
+    @keyframes event-action-in {
+      from { opacity: 0; transform: scale(0.92); }
+      to { opacity: 1; transform: scale(1); }
+    }
     .event-tabs {
       display: flex;
       align-items: flex-start;
@@ -507,15 +534,6 @@
       background: var(--accent-primary);
       color: #ffffff;
     }
-    @media (prefers-reduced-motion: no-preference) {
-      .event-tab.active {
-        animation: event-tab-active 220ms ease both;
-      }
-    }
-    @keyframes event-tab-active {
-      from { opacity: 0.75; transform: scale(0.96); }
-      to { opacity: 1; transform: scale(1); }
-    }
     .event-tab-rename {
       border: none;
       border-left: 1px solid var(--border-color);
@@ -538,15 +556,6 @@
       background: #a93636;
       border-color: #a93636;
       transform: translateY(-1px);
-    }
-    @media (prefers-reduced-motion: no-preference) {
-      .event-delete-button {
-        animation: event-delete-in 220ms ease both;
-      }
-    }
-    @keyframes event-delete-in {
-      from { opacity: 0; transform: scale(0.92); }
-      to { opacity: 1; transform: scale(1); }
     }
     .event-move-select {
       min-width: 130px;
