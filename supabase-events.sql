@@ -9,6 +9,87 @@ create table if not exists public.shared_events (
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on table public.shared_events to authenticated;
 
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default '' check (char_length(full_name) <= 80),
+  location text not null default '' check (char_length(location) <= 100),
+  time_zone text not null default '' check (char_length(time_zone) <= 80),
+  social_profiles jsonb not null default '{}'::jsonb,
+  avatar_url text,
+  updated_at timestamptz not null default now()
+);
+
+grant select, insert, update on table public.profiles to authenticated;
+alter table public.profiles enable row level security;
+
+drop policy if exists "Users can view their own profile" on public.profiles;
+create policy "Users can view their own profile"
+on public.profiles for select to authenticated
+using (auth.uid() = id);
+
+drop policy if exists "Users can create their own profile" on public.profiles;
+create policy "Users can create their own profile"
+on public.profiles for insert to authenticated
+with check (auth.uid() = id);
+
+drop policy if exists "Users can update their own profile" on public.profiles;
+create policy "Users can update their own profile"
+on public.profiles for update to authenticated
+using (auth.uid() = id)
+with check (auth.uid() = id);
+
+create or replace function public.set_profile_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_set_updated_at on public.profiles;
+create trigger profiles_set_updated_at
+before update on public.profiles
+for each row execute function public.set_profile_updated_at();
+
+insert into storage.buckets (id, name, public)
+values ('profile-photos', 'profile-photos', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public profile photos are viewable" on storage.objects;
+create policy "Public profile photos are viewable"
+on storage.objects for select to public
+using (bucket_id = 'profile-photos');
+
+drop policy if exists "Users can upload their profile photos" on storage.objects;
+create policy "Users can upload their profile photos"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'profile-photos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Users can update their profile photos" on storage.objects;
+create policy "Users can update their profile photos"
+on storage.objects for update to authenticated
+using (
+  bucket_id = 'profile-photos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+)
+with check (
+  bucket_id = 'profile-photos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Users can delete their profile photos" on storage.objects;
+create policy "Users can delete their profile photos"
+on storage.objects for delete to authenticated
+using (
+  bucket_id = 'profile-photos'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
 create table if not exists public.event_budgets (
   id uuid primary key default gen_random_uuid(),
   event_id uuid not null references public.shared_events(id) on delete cascade,

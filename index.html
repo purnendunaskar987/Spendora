@@ -289,6 +289,74 @@
     .btn-emerald:hover { opacity: 0.95; transform: translateY(-1px); }
 
     .auth-box { max-width: 430px; margin: 24px auto; }
+    .account-card {
+      margin-top: 20px;
+      padding: 24px;
+    }
+    .account-layout {
+      display: grid;
+      grid-template-columns: 190px minmax(0, 1fr);
+      gap: 24px;
+      align-items: start;
+    }
+    .account-profile {
+      text-align: center;
+    }
+    .account-avatar {
+      width: 120px;
+      height: 120px;
+      object-fit: cover;
+      border-radius: 50%;
+      border: 3px solid var(--accent-primary);
+      background: var(--bg-muted);
+      margin: 0 auto 12px;
+      display: block;
+    }
+    .account-name {
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+    .account-meta {
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      margin-top: 4px;
+    }
+    .account-socials {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .account-socials a {
+      color: var(--accent-primary);
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .account-form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .account-form .full-width {
+      grid-column: 1 / -1;
+    }
+    .account-form-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .account-message {
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+    @media (max-width: 700px) {
+      .account-layout { grid-template-columns: 1fr; }
+      .account-form { grid-template-columns: 1fr; }
+      .account-form .full-width { grid-column: auto; }
+    }
 
     .badge {
       display: inline-block;
@@ -961,10 +1029,74 @@
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button onclick="scrollToAccount()" class="btn btn-secondary">Account</button>
           <button onclick="exportToCSV()" class="btn btn-emerald">📥 Export Sheet (.CSV)</button>
           <button onclick="logout()" class="btn btn-secondary">Logout</button>
         </div>
       </div>
+
+      <section id="accountSection" class="card account-card">
+        <div style="margin-bottom: 18px;">
+          <span class="badge">Account Profile</span>
+          <h2 style="font-size: 1.15rem; font-weight: 800; margin-top: 6px;">Your profile details</h2>
+        </div>
+        <div class="account-layout">
+          <div class="account-profile">
+            <img id="profileAvatar" class="account-avatar" alt="Profile photo" />
+            <div id="profileDisplayName" class="account-name">Your profile</div>
+            <div id="profileDisplayLocation" class="account-meta">Location not added</div>
+            <div id="profileDisplayTime" class="account-meta">Local time unavailable</div>
+            <div id="profileDisplaySocials" class="account-socials"></div>
+          </div>
+
+          <form id="profileForm" class="account-form">
+            <div>
+              <label for="profileName">Name</label>
+              <input id="profileName" type="text" maxlength="80" placeholder="Your name" />
+            </div>
+            <div>
+              <label for="profileLocation">Location</label>
+              <input id="profileLocation" type="text" maxlength="100" placeholder="City, Country" />
+            </div>
+            <div>
+              <label for="profileTimezone">Time zone</label>
+              <input id="profileTimezone" type="text" maxlength="80" list="timezoneOptions" placeholder="Asia/Kolkata" />
+              <datalist id="timezoneOptions">
+                <option value="Asia/Kolkata"></option>
+                <option value="UTC"></option>
+                <option value="America/New_York"></option>
+                <option value="Europe/London"></option>
+                <option value="Asia/Dubai"></option>
+                <option value="Asia/Singapore"></option>
+              </datalist>
+            </div>
+            <div>
+              <label for="profilePhoto">Profile photo</label>
+              <input id="profilePhoto" type="file" accept="image/png,image/jpeg,image/webp" />
+            </div>
+            <div>
+              <label for="profileInstagram">Instagram URL</label>
+              <input id="profileInstagram" type="url" placeholder="https://instagram.com/..." />
+            </div>
+            <div>
+              <label for="profileX">X / Twitter URL</label>
+              <input id="profileX" type="url" placeholder="https://x.com/..." />
+            </div>
+            <div>
+              <label for="profileLinkedIn">LinkedIn URL</label>
+              <input id="profileLinkedIn" type="url" placeholder="https://linkedin.com/in/..." />
+            </div>
+            <div>
+              <label for="profileGitHub">GitHub URL</label>
+              <input id="profileGitHub" type="url" placeholder="https://github.com/..." />
+            </div>
+            <div class="full-width account-form-actions">
+              <button id="saveProfileButton" type="submit" class="btn btn-primary">Save profile</button>
+              <p id="accountProfileMessage" class="account-message hidden"></p>
+            </div>
+          </form>
+        </div>
+      </section>
 
       <div class="stats-grid">
         <div class="stat-card">
@@ -1124,6 +1256,8 @@
     let editingExpenseId = null;
     let editingExpenseIdField = 'id';
     let dateRefreshTimer = null;
+    let profileClockTimer = null;
+    let currentProfile = null;
 
     function getActiveKeys() {
       const url = !SUPABASE_URL.includes("PASTE_YOUR") ? SUPABASE_URL : localStorage.getItem('saved_sb_url') || '';
@@ -1329,6 +1463,215 @@
       authMessage.classList.remove('hidden');
     }
 
+    function scrollToAccount() {
+      document.getElementById('accountSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function showAccountMessage(text, isError = false) {
+      const message = document.getElementById('accountProfileMessage');
+      message.textContent = text;
+      message.style.color = isError ? 'var(--danger-text)' : 'var(--emerald-text)';
+      message.classList.remove('hidden');
+    }
+
+    function createProfileAvatar(name) {
+      const initial = (name.trim().charAt(0).toUpperCase() || 'U')
+        .replace(/[&<>"']/g, character => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&apos;'
+        })[character]);
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240"><rect width="240" height="240" fill="#187a55"/><text x="120" y="142" text-anchor="middle" font-family="Arial" font-size="96" font-weight="700" fill="#fff">${initial}</text></svg>`;
+      return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+    }
+
+    function createSocialLink(label, url) {
+      try {
+        const parsed = new URL(url);
+        if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+        const link = document.createElement('a');
+        link.href = parsed.toString();
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = label;
+        return link;
+      } catch {
+        return null;
+      }
+    }
+
+    function updateProfileClock() {
+      const timeZone = document.getElementById('profileTimezone').value.trim();
+      const display = document.getElementById('profileDisplayTime');
+      if (!timeZone) {
+        display.textContent = 'Local time unavailable';
+        return;
+      }
+      try {
+        const formatted = new Intl.DateTimeFormat(undefined, {
+          timeZone,
+          weekday: 'short',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        }).format(new Date());
+        display.textContent = formatted;
+      } catch {
+        display.textContent = 'Invalid time zone';
+      }
+    }
+
+    function startProfileClock() {
+      updateProfileClock();
+      if (profileClockTimer !== null) window.clearInterval(profileClockTimer);
+      profileClockTimer = window.setInterval(updateProfileClock, 1000);
+    }
+
+    function applyProfileToAccount(profile) {
+      const name = profile.full_name?.trim() || displayFriendlyName(currentUser.email);
+      const location = profile.location?.trim();
+      const timeZone = profile.time_zone?.trim();
+      const socials = profile.social_profiles || {};
+
+      document.getElementById('profileName').value = profile.full_name || '';
+      document.getElementById('profileLocation').value = profile.location || '';
+      document.getElementById('profileTimezone').value = profile.time_zone || '';
+      document.getElementById('profileInstagram').value = socials.instagram || '';
+      document.getElementById('profileX').value = socials.x || '';
+      document.getElementById('profileLinkedIn').value = socials.linkedin || '';
+      document.getElementById('profileGitHub').value = socials.github || '';
+
+      document.getElementById('profileDisplayName').textContent = name;
+      document.getElementById('profileDisplayLocation').textContent = location || 'Location not added';
+      document.getElementById('profileAvatar').src = profile.avatar_url || createProfileAvatar(name);
+      document.getElementById('currentUserDisplay').textContent = name;
+
+      const socialContainer = document.getElementById('profileDisplaySocials');
+      socialContainer.innerHTML = '';
+      [
+        ['Instagram', socials.instagram],
+        ['X', socials.x],
+        ['LinkedIn', socials.linkedin],
+        ['GitHub', socials.github]
+      ].forEach(([label, url]) => {
+        if (url) {
+          const link = createSocialLink(label, url);
+          if (link) socialContainer.appendChild(link);
+        }
+      });
+
+      startProfileClock();
+    }
+
+    async function loadUserProfile() {
+      const message = document.getElementById('accountProfileMessage');
+      message.classList.add('hidden');
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id', currentUser.id)
+        .maybeSingle();
+
+      if (error) {
+        showAccountMessage('Could not load profile: ' + error.message, true);
+        return;
+      }
+
+      currentProfile = data || {
+        id: currentUser.id,
+        full_name: '',
+        location: '',
+        time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+        social_profiles: {},
+        avatar_url: null
+      };
+      applyProfileToAccount(currentProfile);
+    }
+
+    function previewProfilePhoto() {
+      const file = document.getElementById('profilePhoto').files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('profileAvatar').src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function saveUserProfile(event) {
+      event.preventDefault();
+      const saveButton = document.getElementById('saveProfileButton');
+      const photoFile = document.getElementById('profilePhoto').files?.[0];
+      const timeZone = document.getElementById('profileTimezone').value.trim();
+
+      if (timeZone) {
+        try {
+          new Intl.DateTimeFormat(undefined, { timeZone }).format(new Date());
+        } catch {
+          showAccountMessage('Enter a valid IANA time zone, such as Asia/Kolkata.', true);
+          return;
+        }
+      }
+
+      if (photoFile && photoFile.size > 5 * 1024 * 1024) {
+        showAccountMessage('Profile photo must be 5 MB or smaller.', true);
+        return;
+      }
+
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving...';
+      let avatarUrl = currentProfile?.avatar_url || null;
+
+      try {
+        if (photoFile) {
+          const extension = photoFile.name.split('.').pop()?.toLowerCase() || 'jpg';
+          const path = `${currentUser.id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+          const { error: uploadError } = await supabaseClient.storage
+            .from('profile-photos')
+            .upload(path, photoFile, {
+              cacheControl: '3600',
+              upsert: true,
+              contentType: photoFile.type
+            });
+          if (uploadError) throw new Error('Photo upload failed: ' + uploadError.message);
+          avatarUrl = supabaseClient.storage.from('profile-photos').getPublicUrl(path).data.publicUrl;
+        }
+
+        const profileData = {
+          id: currentUser.id,
+          full_name: document.getElementById('profileName').value.trim(),
+          location: document.getElementById('profileLocation').value.trim(),
+          time_zone: timeZone,
+          social_profiles: {
+            instagram: document.getElementById('profileInstagram').value.trim(),
+            x: document.getElementById('profileX').value.trim(),
+            linkedin: document.getElementById('profileLinkedIn').value.trim(),
+            github: document.getElementById('profileGitHub').value.trim()
+          },
+          avatar_url: avatarUrl
+        };
+
+        const { data, error } = await supabaseClient
+          .from('profiles')
+          .upsert(profileData, { onConflict: 'id' })
+          .select('*')
+          .single();
+        if (error) throw new Error(error.message);
+
+        currentProfile = data;
+        document.getElementById('profilePhoto').value = '';
+        applyProfileToAccount(data);
+        showAccountMessage('Profile saved.');
+      } catch (error) {
+        showAccountMessage(error.message, true);
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = 'Save profile';
+      }
+    }
+
     function showDashboard() {
       document.getElementById('authSection').classList.add('hidden');
       document.getElementById('appSection').classList.remove('hidden');
@@ -1339,6 +1682,7 @@
       showExpantWelcome();
       loadExpensesFromCloud();
       loadEventsFromCloud();
+      loadUserProfile();
     }
 
     async function logout() {
@@ -1346,6 +1690,7 @@
       currentUser = null;
       cachedExpenses = [];
       cachedEvents = [];
+      currentProfile = null;
       activeEventId = 'casual';
       document.getElementById('usernameInput').value = '';
       document.getElementById('passwordInput').value = '';
@@ -1356,6 +1701,10 @@
       if (dateRefreshTimer !== null) {
         window.clearInterval(dateRefreshTimer);
         dateRefreshTimer = null;
+      }
+      if (profileClockTimer !== null) {
+        window.clearInterval(profileClockTimer);
+        profileClockTimer = null;
       }
     }
 
@@ -1571,7 +1920,10 @@
           if (idField) deleteExpense(item[idField], idField);
         });
         actionCell.append(editButton, deleteButton);
-        if (activeEventId === 'casual' && cachedEvents.length > 0) {
+        const targetEvents = activeEventId === 'casual'
+          ? cachedEvents
+          : cachedEvents.filter(event => event.id !== activeEventId);
+        if (targetEvents.length > 0) {
           const eventSelect = document.createElement('select');
           eventSelect.className = 'event-move-select';
           eventSelect.setAttribute('aria-label', `Move ${item.expense_name} to an event`);
@@ -1579,7 +1931,7 @@
           placeholder.value = '';
           placeholder.textContent = 'Move to event...';
           eventSelect.appendChild(placeholder);
-          cachedEvents.forEach(event => {
+          targetEvents.forEach(event => {
             const option = document.createElement('option');
             option.value = event.id;
             option.textContent = event.event_name;
@@ -1588,6 +1940,7 @@
           const moveButton = document.createElement('button');
           moveButton.className = 'delete-btn';
           moveButton.textContent = 'Move';
+          moveButton.disabled = !idField;
           moveButton.addEventListener('click', () => {
             if (!eventSelect.value) {
               alert('Choose an event first.');
@@ -2061,6 +2414,9 @@
     document.getElementById('addEventButton')?.addEventListener('click', showEventCreateForm);
     document.getElementById('eventCreateForm')?.addEventListener('submit', createEvent);
     document.getElementById('cancelEventButton')?.addEventListener('click', hideEventCreateForm);
+    document.getElementById('profileForm')?.addEventListener('submit', saveUserProfile);
+    document.getElementById('profilePhoto')?.addEventListener('change', previewProfilePhoto);
+    document.getElementById('profileTimezone')?.addEventListener('input', updateProfileClock);
 
     function exportToCSV() {
       if (cachedExpenses.length === 0) { alert('No expenses to export!'); return; }
