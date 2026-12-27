@@ -19,6 +19,10 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles
+add column if not exists preferred_language text not null default 'en'
+check (preferred_language in ('en', 'hi', 'bn', 'es'));
+
 grant select, insert, update on table public.profiles to authenticated;
 alter table public.profiles enable row level security;
 

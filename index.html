@@ -352,6 +352,42 @@
       font-size: 0.82rem;
       font-weight: 700;
     }
+    .account-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      margin-bottom: 20px;
+      padding-bottom: 4px;
+    }
+    .account-tab {
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background: var(--bg-muted);
+      color: var(--text-main);
+      padding: 9px 14px;
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .account-tab.active {
+      background: var(--accent-primary);
+      color: #ffffff;
+      border-color: var(--accent-primary);
+    }
+    .account-panel.hidden { display: none; }
+    .account-settings {
+      max-width: 560px;
+      display: grid;
+      gap: 14px;
+    }
+    .account-settings-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
     @media (max-width: 700px) {
       .account-layout { grid-template-columns: 1fr; }
       .account-form { grid-template-columns: 1fr; }
@@ -1029,7 +1065,7 @@
           </p>
         </div>
         <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button onclick="scrollToAccount()" class="btn btn-secondary">Account</button>
+          <button onclick="showAccountSection('profile')" class="btn btn-secondary">Account</button>
           <button onclick="exportToCSV()" class="btn btn-emerald">📥 Export Sheet (.CSV)</button>
           <button onclick="logout()" class="btn btn-secondary">Logout</button>
         </div>
@@ -1040,7 +1076,13 @@
           <span class="badge">Account Profile</span>
           <h2 style="font-size: 1.15rem; font-weight: 800; margin-top: 6px;">Your profile details</h2>
         </div>
-        <div class="account-layout">
+        <div id="accountTabs" class="account-tabs" aria-label="Account options">
+          <button type="button" class="account-tab active" data-account-tab="profile">Profile</button>
+          <button type="button" class="account-tab" data-account-tab="language">Language</button>
+          <button type="button" class="account-tab" data-account-tab="security">Security</button>
+        </div>
+
+        <div id="accountProfilePanel" class="account-panel account-layout">
           <div class="account-profile">
             <img id="profileAvatar" class="account-avatar" alt="Profile photo" />
             <div id="profileDisplayName" class="account-name">Your profile</div>
@@ -1096,6 +1138,40 @@
             </div>
           </form>
         </div>
+
+        <form id="accountLanguagePanel" class="account-panel account-settings hidden">
+          <div>
+            <label for="accountLanguage">Interface language</label>
+            <select id="accountLanguage" class="event-move-select">
+              <option value="en">English</option>
+              <option value="hi">Hindi</option>
+              <option value="bn">Bengali</option>
+              <option value="es">Spanish</option>
+            </select>
+          </div>
+          <p style="font-size: 0.82rem; color: var(--text-muted);">
+            Save your preferred language for this account.
+          </p>
+          <div class="account-settings-actions">
+            <button type="submit" class="btn btn-primary">Save language</button>
+            <p id="accountLanguageMessage" class="account-message hidden"></p>
+          </div>
+        </form>
+
+        <form id="accountSecurityPanel" class="account-panel account-settings hidden">
+          <div>
+            <label for="accountNewPassword">New password</label>
+            <input id="accountNewPassword" type="password" minlength="6" autocomplete="new-password" placeholder="At least 6 characters" />
+          </div>
+          <div>
+            <label for="accountConfirmPassword">Confirm new password</label>
+            <input id="accountConfirmPassword" type="password" minlength="6" autocomplete="new-password" placeholder="Enter the password again" />
+          </div>
+          <div class="account-settings-actions">
+            <button id="changePasswordButton" type="submit" class="btn btn-primary">Update password</button>
+            <p id="accountSecurityMessage" class="account-message hidden"></p>
+          </div>
+        </form>
       </section>
 
       <div class="stats-grid">
@@ -1463,8 +1539,89 @@
       authMessage.classList.remove('hidden');
     }
 
-    function scrollToAccount() {
+    function showAccountSection(tab = 'profile') {
+      const tabs = document.querySelectorAll('[data-account-tab]');
+      const panels = {
+        profile: document.getElementById('accountProfilePanel'),
+        language: document.getElementById('accountLanguagePanel'),
+        security: document.getElementById('accountSecurityPanel')
+      };
+
+      tabs.forEach(button => {
+        button.classList.toggle('active', button.dataset.accountTab === tab);
+      });
+      Object.entries(panels).forEach(([name, panel]) => {
+        panel.classList.toggle('hidden', name !== tab);
+      });
       document.getElementById('accountSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function applyLanguagePreference(language) {
+      const supported = ['en', 'hi', 'bn', 'es'];
+      const preference = supported.includes(language) ? language : 'en';
+      document.documentElement.lang = preference;
+      document.getElementById('accountLanguage').value = preference;
+      localStorage.setItem('expense_portal_language', preference);
+    }
+
+    async function saveLanguagePreference(event) {
+      event.preventDefault();
+      const language = document.getElementById('accountLanguage').value;
+      const message = document.getElementById('accountLanguageMessage');
+      applyLanguagePreference(language);
+
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .upsert({ id: currentUser.id, preferred_language: language }, { onConflict: 'id' })
+        .select('*')
+        .single();
+      if (error) {
+        message.textContent = 'Could not save language: ' + error.message;
+        message.style.color = 'var(--danger-text)';
+      } else {
+        currentProfile = data;
+        message.textContent = 'Language preference saved.';
+        message.style.color = 'var(--emerald-text)';
+      }
+      message.classList.remove('hidden');
+    }
+
+    async function changeAccountPassword(event) {
+      event.preventDefault();
+      const password = document.getElementById('accountNewPassword').value;
+      const confirmation = document.getElementById('accountConfirmPassword').value;
+      const message = document.getElementById('accountSecurityMessage');
+      const button = document.getElementById('changePasswordButton');
+
+      if (password.length < 6) {
+        message.textContent = 'Password must be at least 6 characters.';
+        message.style.color = 'var(--danger-text)';
+        message.classList.remove('hidden');
+        return;
+      }
+      if (password !== confirmation) {
+        message.textContent = 'The passwords do not match.';
+        message.style.color = 'var(--danger-text)';
+        message.classList.remove('hidden');
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = 'Updating...';
+      const { error } = await supabaseClient.auth.updateUser({ password });
+      button.disabled = false;
+      button.textContent = 'Update password';
+
+      if (error) {
+        message.textContent = error.message;
+        message.style.color = 'var(--danger-text)';
+      } else {
+        document.getElementById('accountNewPassword').value = '';
+        document.getElementById('accountConfirmPassword').value = '';
+        message.textContent = 'Password updated successfully.';
+        message.style.color = 'var(--emerald-text)';
+      }
+      message.classList.remove('hidden');
     }
 
     function showAccountMessage(text, isError = false) {
@@ -1542,6 +1699,7 @@
       document.getElementById('profileX').value = socials.x || '';
       document.getElementById('profileLinkedIn').value = socials.linkedin || '';
       document.getElementById('profileGitHub').value = socials.github || '';
+      applyLanguagePreference(profile.preferred_language || localStorage.getItem('expense_portal_language') || 'en');
 
       document.getElementById('profileDisplayName').textContent = name;
       document.getElementById('profileDisplayLocation').textContent = location || 'Location not added';
@@ -1584,6 +1742,7 @@
         full_name: '',
         location: '',
         time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+        preferred_language: localStorage.getItem('expense_portal_language') || 'en',
         social_profiles: {},
         avatar_url: null
       };
@@ -1644,6 +1803,7 @@
           full_name: document.getElementById('profileName').value.trim(),
           location: document.getElementById('profileLocation').value.trim(),
           time_zone: timeZone,
+          preferred_language: currentProfile?.preferred_language || localStorage.getItem('expense_portal_language') || 'en',
           social_profiles: {
             instagram: document.getElementById('profileInstagram').value.trim(),
             x: document.getElementById('profileX').value.trim(),
@@ -2417,6 +2577,12 @@
     document.getElementById('profileForm')?.addEventListener('submit', saveUserProfile);
     document.getElementById('profilePhoto')?.addEventListener('change', previewProfilePhoto);
     document.getElementById('profileTimezone')?.addEventListener('input', updateProfileClock);
+    document.getElementById('accountLanguagePanel')?.addEventListener('submit', saveLanguagePreference);
+    document.getElementById('accountSecurityPanel')?.addEventListener('submit', changeAccountPassword);
+    document.getElementById('accountTabs')?.addEventListener('click', event => {
+      const tab = event.target.closest('[data-account-tab]');
+      if (tab) showAccountSection(tab.dataset.accountTab);
+    });
 
     function exportToCSV() {
       if (cachedExpenses.length === 0) { alert('No expenses to export!'); return; }
