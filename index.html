@@ -91,6 +91,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 16px;
     }
 
     .brand {
@@ -114,6 +115,20 @@
     }
 
     .brand span { color: var(--accent-primary); }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .nav-actions .btn {
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      white-space: nowrap;
+    }
 
     .theme-btn {
       display: flex;
@@ -421,6 +436,36 @@
       margin-bottom: 20px;
     }
 
+    .period-select {
+      width: 100%;
+      margin-top: 10px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .period-select option {
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+
+    .custom-period-date {
+      width: 100%;
+      margin-top: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.38);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 0.78rem;
+    }
+
     .stat-card {
       padding: 20px;
       border-radius: 14px;
@@ -467,26 +512,26 @@
       z-index: 70;
     }
     .event-tabs-card .btn,
-    .event-tabs-card .event-tab,
-    .event-tabs-card .event-card summary {
+    .event-tabs-card .event-tab {
       transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease,
         transform 180ms ease, box-shadow 180ms ease;
     }
     @media (prefers-reduced-motion: no-preference) {
       .event-tabs-card .btn,
-      .event-tabs-card .event-tab,
-      .event-tabs-card .event-card summary {
+      .event-tabs-card .event-tab {
         animation: event-action-in 220ms ease;
       }
       .event-tabs-card .btn:hover,
-      .event-tabs-card .event-tab:hover,
-      .event-tabs-card .event-card summary:hover {
+      .event-tabs-card .event-tab:hover {
         transform: translateY(-1px) scale(1.02);
       }
       .event-tabs-card .btn:active,
-      .event-tabs-card .event-tab:active,
-      .event-tabs-card .event-card summary:active {
+      .event-tabs-card .event-tab:active {
         transform: scale(0.97);
+      }
+      .event-tabs-card .event-tab.casual-expense-tab:hover {
+        opacity: 0.95;
+        transform: translateY(-1px);
       }
     }
     @keyframes event-action-in {
@@ -576,11 +621,15 @@
       font-weight: 700;
       cursor: pointer;
       list-style-position: inside;
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
     }
+    .event-card summary:hover { border-color: var(--text-muted); }
     .event-card summary::-webkit-details-marker { margin-right: 6px; }
     .event-card.active summary {
       background: var(--accent-primary);
       color: #ffffff;
+      border-color: var(--accent-primary);
     }
     .event-card-details {
       display: grid;
@@ -637,6 +686,9 @@
     .event-tab.active {
       background: var(--accent-primary);
       color: #ffffff;
+    }
+    .event-tab.casual-expense-tab {
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
     }
     .event-tab-rename {
       border: none;
@@ -1048,8 +1100,58 @@
       background: var(--header-bg);
       border-top: 1px solid var(--border-color);
       padding: 20px;
-      text-align: center;
       margin-top: 40px;
+    }
+
+    .footer-content {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+      justify-items: center;
+      text-align: center;
+    }
+
+    .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 10px 18px;
+      flex-wrap: wrap;
+    }
+
+    .footer-link {
+      border: none;
+      background: transparent;
+      color: var(--accent-primary);
+      font: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    .footer-link:hover { text-decoration: underline; }
+
+    .privacy-dialog {
+      width: min(560px, calc(100% - 32px));
+      margin: auto;
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 24px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: var(--shadow-card);
+    }
+
+    .privacy-dialog::backdrop {
+      background: rgba(10, 20, 15, 0.72);
+    }
+
+    .privacy-dialog p {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      line-height: 1.65;
+      margin: 12px 0 18px;
     }
 
     .footer-text {
@@ -1072,6 +1174,17 @@
     }
 
     @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.22); } }
+
+    @media (max-width: 760px) {
+      .nav-container {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+      .nav-actions {
+        width: 100%;
+        justify-content: flex-start;
+      }
+    }
   </style>
 </head>
 <body>
@@ -1085,13 +1198,20 @@
         <div class="brand-icon">₹</div>
         <div>Expense<span>Portal</span></div>
       </div>
-      <button class="theme-btn" type="button" role="switch" aria-label="Dark theme" aria-checked="false" onclick="toggleTheme()">
-        <span class="theme-switch" aria-hidden="true">
-          <span class="theme-switch-icon">☀</span>
-          <span class="theme-switch-icon">☾</span>
-          <span class="theme-switch-thumb"></span>
-        </span>
-      </button>
+      <div class="nav-actions">
+        <div id="headerAppActions" class="nav-actions hidden">
+          <button onclick="toggleAccountSection()" class="btn btn-secondary">Account</button>
+          <button onclick="exportToCSV()" class="btn btn-emerald">📥 Export Sheet (.CSV)</button>
+          <button onclick="logout()" class="btn btn-secondary">Logout</button>
+        </div>
+        <button class="theme-btn" type="button" role="switch" aria-label="Dark theme" aria-checked="false" onclick="toggleTheme()">
+          <span class="theme-switch" aria-hidden="true">
+            <span class="theme-switch-icon">☀</span>
+            <span class="theme-switch-icon">☾</span>
+            <span class="theme-switch-thumb"></span>
+          </span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -1178,11 +1298,6 @@
           <p style="font-size: 0.88rem; color: var(--text-muted);">
             User: <strong id="currentUserDisplay" style="color: var(--accent-primary);"></strong>
           </p>
-        </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          <button onclick="toggleAccountSection()" class="btn btn-secondary">Account</button>
-          <button onclick="exportToCSV()" class="btn btn-emerald">📥 Export Sheet (.CSV)</button>
-          <button onclick="logout()" class="btn btn-secondary">Logout</button>
         </div>
       </div>
 
@@ -1300,8 +1415,16 @@
           <div id="statTodayDate" class="stat-value" style="color: var(--accent-primary);">--</div>
         </div>
         <div class="stat-card highlight">
-          <label style="color: #e0e7ff;">Grand Total Expensed</label>
+          <label id="expensePeriodLabel" style="color: #e0e7ff;">Today's Total Expenses</label>
           <div id="totalAmountDisplay" class="stat-value">₹ 0.00</div>
+          <select id="expensePeriodSelect" class="period-select" aria-label="Expense period">
+            <option value="today">Today</option>
+            <option value="last7">Last 7 days</option>
+            <option value="last30">Last 30 days</option>
+            <option value="month">This month</option>
+            <option value="custom">Custom date</option>
+          </select>
+          <input id="customPeriodDate" class="custom-period-date hidden" type="date" aria-label="Custom expense date" />
         </div>
       </div>
 
@@ -1402,16 +1525,33 @@
 
   <!-- FOOTER -->
   <footer>
-    <div class="footer-text">
-      <span>With</span>
-      <span class="heart-icon">
-        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
-        </svg>
-      </span>
-      <span>from <span class="author-name">Purnendu</span></span>
+    <div class="footer-content">
+      <div class="footer-text">
+        <span>With</span>
+        <span class="heart-icon">
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </span>
+        <span>from <span class="author-name">Purnendu</span></span>
+      </div>
+      <nav class="footer-links" aria-label="Footer links">
+        <button type="button" class="footer-link" onclick="document.getElementById('privacyDialog').showModal()">Privacy Policy</button>
+        <a class="footer-link" href="https://github.com/purnendunaskar987" target="_blank" rel="noopener noreferrer">Socials</a>
+        <a class="footer-link" href="https://github.com/purnendunaskar987/PN-tracks/issues" target="_blank" rel="noopener noreferrer">Contact Us</a>
+      </nav>
     </div>
   </footer>
+
+  <dialog id="privacyDialog" class="privacy-dialog">
+    <h2 style="font-size: 1.15rem;">Privacy Policy</h2>
+    <p>
+      ExpensePortal stores your expense and profile information in your connected Supabase account.
+      Authentication and cloud data are used only to provide this expense tracker. You can log out or
+      delete your account data by contacting us through the footer link.
+    </p>
+    <button type="button" class="btn btn-primary" onclick="document.getElementById('privacyDialog').close()">Close</button>
+  </dialog>
 
   <script>
     // OPTIONAL: Paste your keys directly here if you don't want to use the UI box
@@ -1449,6 +1589,8 @@
     let dateRefreshTimer = null;
     let profileClockTimer = null;
     let currentProfile = null;
+    let expensePeriod = 'today';
+    let customExpenseDate = '';
 
     function getActiveKeys() {
       const url = !SUPABASE_URL.includes("PASTE_YOUR") ? SUPABASE_URL : localStorage.getItem('saved_sb_url') || '';
@@ -1510,7 +1652,7 @@
 
     function refreshTodayDate() {
       const today = getTodayDate();
-      document.getElementById('statTodayDate').textContent = today;
+      document.getElementById('statTodayDate').textContent = formatDisplayDate(today);
       if (!editingExpenseId) {
         document.getElementById('expenseDate').value = formatDisplayDate(today);
       }
@@ -1974,6 +2116,7 @@
       document.getElementById('expantWidget').classList.remove('hidden');
       document.getElementById('expantOpenButton').classList.add('hidden');
       document.getElementById('accountSection').classList.add('hidden');
+      document.getElementById('headerAppActions').classList.remove('hidden');
       document.getElementById('currentUserDisplay').textContent = displayFriendlyName(currentUser.email);
       startTodayDateRefresh();
       showExpantWelcome();
@@ -1993,6 +2136,7 @@
       document.getElementById('passwordInput').value = '';
       document.getElementById('appSection').classList.add('hidden');
       document.getElementById('authSection').classList.remove('hidden');
+      document.getElementById('headerAppActions').classList.add('hidden');
       document.getElementById('expantWidget').classList.add('hidden');
       document.getElementById('expantOpenButton').classList.add('hidden');
       if (dateRefreshTimer !== null) {
@@ -2291,9 +2435,10 @@
       const tbody = document.getElementById('expenseTableBody');
       tbody.innerHTML = '';
 
+      const periodExpenses = getPeriodExpenses(cachedExpenses);
       const visibleExpenses = activeEventId === 'casual'
-        ? cachedExpenses.filter(item => !item.event_id)
-        : cachedExpenses.filter(item => item.event_id === activeEventId);
+        ? periodExpenses.filter(item => !item.event_id)
+        : periodExpenses.filter(item => item.event_id === activeEventId);
       const activeEvent = cachedEvents.find(event => event.id === activeEventId);
       const tableTitle = activeEventId === 'casual'
         ? '📅 Casual Expenses (Day by Day)'
@@ -2301,9 +2446,9 @@
 
       document.getElementById('expenseTableTitle').textContent = tableTitle;
       document.getElementById('nextSerialPreview').value = '#' + (visibleExpenses.length + 1);
-      document.getElementById('statEntriesCount').textContent = cachedExpenses.length;
-      const grandTotal = cachedExpenses.reduce((total, item) => total + Number(item.amount || 0), 0);
-      document.getElementById('totalAmountDisplay').textContent = '₹ ' + grandTotal.toFixed(2);
+      document.getElementById('statEntriesCount').textContent = periodExpenses.length;
+      const periodTotal = periodExpenses.reduce((total, item) => total + Number(item.amount || 0), 0);
+      document.getElementById('totalAmountDisplay').textContent = '₹ ' + periodTotal.toFixed(2);
 
       if (visibleExpenses.length === 0) {
         const emptyText = activeEventId === 'casual'
@@ -2374,6 +2519,7 @@
               alert('Choose an event first.');
               return;
             }
+
             if (idField) moveExpenseToEvent(item[idField], idField, eventSelect.value);
           });
           actionWrapper.append(eventSelect, moveButton);
@@ -2383,6 +2529,30 @@
         tbody.appendChild(row);
       });
 
+    }
+
+    function getPeriodExpenses(expenses) {
+      const today = getTodayDate();
+      let startDate = today;
+      let endDate = today;
+
+      if (expensePeriod === 'last7') {
+        const start = new Date(`${today}T00:00:00`);
+        start.setDate(start.getDate() - 6);
+        startDate = getTodayDate(start);
+      } else if (expensePeriod === 'last30') {
+        const start = new Date(`${today}T00:00:00`);
+        start.setDate(start.getDate() - 29);
+        startDate = getTodayDate(start);
+      } else if (expensePeriod === 'month') {
+        startDate = `${today.slice(0, 7)}-01`;
+      } else if (expensePeriod === 'custom') {
+        startDate = customExpenseDate;
+        endDate = customExpenseDate;
+      }
+
+      if (!startDate || !endDate) return [];
+      return expenses.filter(item => item.expense_date >= startDate && item.expense_date <= endDate);
     }
 
     function formatCurrency(value) {
@@ -2397,7 +2567,7 @@
       casualWrap.className = 'event-tab-wrap';
       const casualTab = document.createElement('button');
       casualTab.type = 'button';
-      casualTab.className = `event-tab${activeEventId === 'casual' ? ' active' : ''}`;
+      casualTab.className = `event-tab casual-expense-tab${activeEventId === 'casual' ? ' active' : ''}`;
       casualTab.textContent = 'Casual Expenses';
       casualTab.addEventListener('click', () => selectEventTab('casual'));
       casualWrap.appendChild(casualTab);
@@ -2416,6 +2586,7 @@
 
         const summary = document.createElement('summary');
         summary.textContent = event.event_name;
+        summary.addEventListener('click', () => selectEventTab(event.id));
         eventCard.appendChild(summary);
 
         const eventExpenses = cachedExpenses.filter(item => item.event_id === event.id);
@@ -2861,6 +3032,32 @@
       const tab = event.target.closest('[data-account-tab]');
       if (tab) showAccountSection(tab.dataset.accountTab);
     });
+    document.getElementById('expensePeriodSelect')?.addEventListener('change', event => {
+      expensePeriod = event.target.value;
+      const customDate = document.getElementById('customPeriodDate');
+      customDate.classList.toggle('hidden', expensePeriod !== 'custom');
+      if (expensePeriod === 'custom' && !customExpenseDate) {
+        customExpenseDate = getTodayDate();
+        customDate.value = customExpenseDate;
+      }
+      updateExpensePeriodLabel();
+      renderExpenses();
+    });
+    document.getElementById('customPeriodDate')?.addEventListener('change', event => {
+      customExpenseDate = event.target.value;
+      renderExpenses();
+    });
+
+    function updateExpensePeriodLabel() {
+      const labels = {
+        today: "Today's Total Expenses",
+        last7: 'Last 7 Days Expenses',
+        last30: 'Last 30 Days Expenses',
+        month: 'This Month Expenses',
+        custom: 'Custom Date Expenses'
+      };
+      document.getElementById('expensePeriodLabel').textContent = labels[expensePeriod];
+    }
 
     function exportToCSV() {
       if (cachedExpenses.length === 0) { alert('No expenses to export!'); return; }
